@@ -18,8 +18,12 @@ func Render(ctx *collector.RepoContext, brief *synthesizer.Brief) string {
 	sb.WriteString(styleHeader.Render(title))
 	sb.WriteString("\n")
 
+	lang := ctx.PrimaryLanguage
+	if lang == "" {
+		lang = "unknown"
+	}
 	subtitle := fmt.Sprintf("  %d commits · %d days since last touch · %s",
-		ctx.TotalCommits, ctx.DaysSinceLastCommit, ctx.PrimaryLanguage)
+		ctx.TotalCommits, ctx.DaysSinceLastCommit, lang)
 	sb.WriteString(styleMeta.Render(subtitle))
 	sb.WriteString("\n")
 
@@ -67,18 +71,13 @@ func Render(ctx *collector.RepoContext, brief *synthesizer.Brief) string {
 	// NEXT SCENE
 	sb.WriteString(renderSection("NEXT SCENE", brief.NextScene, styleNextScene))
 
-	// Footer hints
+	// Footer hints — rendered as one block to avoid per-line padding gaps
+	hintBlock := "fifty --save     save brief.md to this directory\n" +
+		"fifty --share    copy shareable snippet to clipboard\n" +
+		"fifty --json     raw JSON output"
 	sb.WriteString("\n")
-	hints := []string{
-		"fifty --save     saves brief.md to this directory",
-		"fifty --share    copy shareable snippet to clipboard",
-		"fifty --json     raw JSON output",
-	}
-	for _, h := range hints {
-		sb.WriteString(styleHint.Render("  " + h))
-		sb.WriteString("\n")
-	}
-	sb.WriteString("\n")
+	sb.WriteString(styleHint.Render(hintBlock))
+	sb.WriteString("\n\n")
 
 	return sb.String()
 }
@@ -90,26 +89,7 @@ func renderSection(label, content string, style lipgloss.Style) string {
 	sb.WriteString("\n")
 	sb.WriteString(styleRule.Render(strings.Repeat("─", 50)))
 	sb.WriteString("\n")
-	sb.WriteString(style.Render(wordWrap(content, 72)))
+	sb.WriteString(style.Width(70).Render(content))
 	sb.WriteString("\n")
 	return sb.String()
-}
-
-func wordWrap(text string, width int) string {
-	words := strings.Fields(text)
-	if len(words) == 0 {
-		return ""
-	}
-	var lines []string
-	line := words[0]
-	for _, word := range words[1:] {
-		if len(line)+1+len(word) > width {
-			lines = append(lines, line)
-			line = word
-		} else {
-			line += " " + word
-		}
-	}
-	lines = append(lines, line)
-	return strings.Join(lines, "\n  ")
 }

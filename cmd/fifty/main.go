@@ -31,6 +31,7 @@ func rootCmd() *cobra.Command {
 		flagJSON        bool
 		flagSince       int
 		flagCollectOnly bool
+		flagDemo        bool
 	)
 
 	cmd := &cobra.Command{
@@ -42,6 +43,13 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if flagDemo {
+				ctx := demoContext()
+				brief := demoBrief()
+				fmt.Print(renderer.Render(ctx, brief))
+				return nil
+			}
+
 			repoPath, err := getRepoPath(args)
 			if err != nil {
 				return err
@@ -118,6 +126,7 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 	cmd.Flags().BoolVar(&flagJSON, "json", false, "Output raw JSON (Brief struct)")
 	cmd.Flags().IntVar(&flagSince, "since", 0, "Limit history to N most recent days (0 = all time)")
 	cmd.Flags().BoolVar(&flagCollectOnly, "collect-only", false, "Output collected repo context JSON and exit")
+	cmd.Flags().BoolVar(&flagDemo, "demo", false, "Show a sample brief (no API key or repo required)")
 
 	return cmd
 }
