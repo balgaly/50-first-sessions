@@ -1,0 +1,57 @@
+version: 2
+
+project_name: fifty
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: fifty
+    main: ./cmd/fifty
+    binary: fifty
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: 'checksums.txt'
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+      - '^chore:'
+
+brews:
+  - name: fifty
+    repository:
+      owner: snir-balgaly
+      name: homebrew-tap
+    homepage: "https://github.com/snir-balgaly/fifty"
+    description: "Your project's morning video — AI catch-up briefs for any git repo"
+    license: MIT
+    install: |
+      bin.install "fifty"
+    test: |
+      system "#{bin}/fifty", "--version"

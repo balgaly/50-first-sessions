@@ -1,0 +1,21 @@
+# Build output
+/fifty
+/fifty.exe
+dist/
+
+# Briefs (generated, not committed)
+brief.md
+*.gif
+
+# Config
+.env
+*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
