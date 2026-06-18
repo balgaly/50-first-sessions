@@ -46,9 +46,9 @@ changelog:
 brews:
   - name: fifty
     repository:
-      owner: snir-balgaly
+      owner: balgaly
       name: homebrew-tap
-    homepage: "https://github.com/snir-balgaly/fifty"
+    homepage: "https://github.com/balgaly/50-first-sessions"
     description: "Your project's morning video — AI catch-up briefs for any git repo"
     license: MIT
     install: |

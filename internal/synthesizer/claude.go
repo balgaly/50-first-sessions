@@ -11,7 +11,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/bedrock"
 	"github.com/anthropics/anthropic-sdk-go/option"
-	"github.com/snir-balgaly/fifty/internal/collector"
+	"github.com/balgaly/50-first-sessions/internal/collector"
 )
 
 type Config struct {

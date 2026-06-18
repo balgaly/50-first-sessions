@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/snir-balgaly/fifty/internal/collector"
-	"github.com/snir-balgaly/fifty/internal/synthesizer"
+	"github.com/balgaly/50-first-sessions/internal/collector"
+	"github.com/balgaly/50-first-sessions/internal/synthesizer"
 )
 
 func SaveMarkdown(repoPath string, ctx *collector.RepoContext, brief *synthesizer.Brief) (string, error) {
@@ -57,7 +57,7 @@ func buildMarkdown(ctx *collector.RepoContext, brief *synthesizer.Brief) string 
 	sb.WriteString(brief.NextScene)
 	sb.WriteString("\n\n")
 
-	sb.WriteString("---\n*Made with [50 First Sessions](https://github.com/snir-balgaly/fifty) — your project's morning video.*\n")
+	sb.WriteString("---\n*Made with [50 First Sessions](https://github.com/balgaly/50-first-sessions) — your project's morning video.*\n")
 
 	return sb.String()
 }
@@ -70,5 +70,5 @@ func ShareSnippet(ctx *collector.RepoContext, brief *synthesizer.Brief) string {
 > Next: %s
 
 Like the morning video in 50 First Dates — for your git repos. #50FirstSessions
-github.com/snir-balgaly/fifty`, ctx.Name, brief.ProjectIdentity, brief.NextScene)
+github.com/balgaly/50-first-sessions`, ctx.Name, brief.ProjectIdentity, brief.NextScene)
 }

@@ -1,5 +1,9 @@
 # 50 First Sessions
 
+[![Go Report Card](https://goreportcard.com/badge/github.com/balgaly/50-first-sessions)](https://goreportcard.com/report/github.com/balgaly/50-first-sessions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-indigo.svg)](LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/balgaly/50-first-sessions)](https://github.com/balgaly/50-first-sessions/releases)
+
 > Like the morning video in *50 First Dates* — for your git repos.
 
 You open a project you haven't touched in three weeks. You stare at the code. Nothing. You've forgotten everything.
@@ -7,65 +11,58 @@ You open a project you haven't touched in three weeks. You stare at the code. No
 **50 First Sessions** reads your git history and generates a beautiful narrative catch-up brief — the story of your project, where you left off, and exactly what to do next.
 
 ```
-╔══════════════════════════════════════════════════════╗
-║  50 FIRST SESSIONS  ·  agents-hr                     ║
-╚══════════════════════════════════════════════════════╝
-
-  13 commits · 81 days since last touch · Python
+  50 FIRST SESSIONS  ·  contest-watch-buddy
+  104 commits · 32 days since last touch · JavaScript
 
 THE STORY
-─────────────────────────────────────────────
-  agents-hr is an AI code review agent called Sentry that
-  automatically reviews GitHub pull requests — tough on
-  bugs, kind to developers.
+──────────────────────────────────────────────────
+  Contest Watch Buddy (rebranded as EuroBuddy) is a real-time
+  collaborative voting and scoreboarding app built for watching
+  Eurovision, where users can create private rooms to vote on songs
+  together and see live leaderboards with animated emoji reactions.
 
 CHAPTER TIMELINE
-─────────────────────────────────────────────
-◦  2026-03  Initial scaffold — FastAPI app with health
-             endpoint and bearer auth established
-◦  2026-03  Core review engine — Claude integration with
-             Sentry personality and rule filtering
-◦  2026-03  Infrastructure — Terraform IaC for GCP Cloud
-             Run, Secret Manager, and IAM deployed
-▶  2026-03  Scout module — Pipeline dashboard and Docker
-             deployment config shipped as final commit
+──────────────────────────────────────────────────
+  ◦  2025-03-07  Project initialized — Foundation laid as a fresh React project.
+  ◦  2026-05-02  Global rankings + CI/CD — THIS ROOM / EVERYONE toggle and GitHub Actions.
+  ◦  2026-05-09  Rebranded to EuroBuddy — presence heartbeat, 180s detection.
+  ◦  2026-05-12  Core features shipped — emoji reactions, scoring, monitor controls.
+  ◦  2026-05-15  Semi-final 2 prep — SF2 default, emoji polish, border flash coding.
+  ▶  2026-05-17  Final night + farewell UX — phantom scores fixed, contest closed.
 
 WHERE YOU LEFT OFF
-─────────────────────────────────────────────
-  The last sprint added a full CRM-style pipeline tracker
-  with discovery, outreach, and conversion metrics. The
-  Scout module found GitHub builders and scored them.
-  Docker deployment config was the final piece shipped.
+──────────────────────────────────────────────────
+  In mid-May, the project was live during Eurovision finals with rapid
+  iteration on bugs. The most recent commit added farewell copy to the
+  closed voting screen — the event concluded, final polish done.
 
 OPEN THREADS
-─────────────────────────────────────────────
-  ⚑  Scout pipeline — Discovery and outreach endpoints
-     added but no tests written
-  ⚑  Docker deployment — Config present, deployment
-     status unknown
+──────────────────────────────────────────────────
+  ⚑  Post-event cleanup — 32 days since last touch, no retrospective yet.
+  ⚑  Phantom votes — root cause unclear from QA report (commit 9e69542).
+  ⚑  Emoji performance at scale — degradation at 100 users, untested peak.
 
 NEXT SCENE
-─────────────────────────────────────────────
-  Start by running the Docker container locally to verify
-  the Scout pipeline endpoints are functional, then write
-  one integration test for the GitHub discovery engine.
+──────────────────────────────────────────────────
+  Review the QA report from May 15 and the farewell commit. Check
+  for post-event feedback before the project goes dormant until
+  next Eurovision cycle.
 ```
 
 ## Install
 
 ```bash
 # macOS / Linux
-brew install snir-balgaly/tap/fifty
+brew install balgaly/tap/fifty
 
 # Go users
-go install github.com/snir-balgaly/fifty/cmd/fifty@latest
+go install github.com/balgaly/50-first-sessions/cmd/fifty@latest
 
-# Windows (Scoop)
-scoop bucket add snir-balgaly https://github.com/snir-balgaly/scoop-bucket
-scoop install fifty
+# Windows (download from Releases)
+# https://github.com/balgaly/50-first-sessions/releases
 ```
 
-Or download a pre-built binary from [Releases](https://github.com/snir-balgaly/fifty/releases).
+Or download a pre-built binary from [Releases](https://github.com/balgaly/50-first-sessions/releases).
 
 ## Usage
 
@@ -77,14 +74,17 @@ fifty
 # Point at a specific repo
 fifty /path/to/repo
 
-# Use a faster/cheaper model
-fifty --model claude-haiku-4-5-20251001
+# No API key? See a sample brief
+fifty --demo
 
-# Raw JSON output (pipe to jq, etc.)
+# Copy shareable snippet to clipboard
+fifty --share
+
+# Raw JSON output (pipe to jq)
 fifty --json | jq .next_scene
 
-# Only look at recent history
-fifty --since 30
+# Only recent history
+fifty --since 90
 
 # Plain text (no colors)
 fifty --no-color
@@ -92,11 +92,15 @@ fifty --no-color
 
 ## Setup
 
-`fifty` needs an LLM API key to generate the narrative. Set one of:
+`fifty` needs an LLM API key. Set one of:
 
 ```bash
 # Anthropic (Claude) — recommended
 export ANTHROPIC_API_KEY=sk-ant-...
+
+# AWS Bedrock (auto-detected if CLAUDE_CODE_USE_BEDROCK=1)
+# Uses your AWS profile — no extra config needed
+fifty --provider bedrock
 
 # OpenAI
 export OPENAI_API_KEY=sk-...
@@ -108,32 +112,31 @@ Get an Anthropic key at [console.anthropic.com](https://console.anthropic.com). 
 ## How it works
 
 ```
-git repo
-  └── git log + tags + branches
-        └── structured context JSON
-              └── Claude API (narrative synthesis)
-                    └── beautiful terminal output
-                          └── brief.md saved to repo root
+git repo  →  collector (commits, tags, branches)
+          →  Claude API (narrative synthesis)
+          →  Lipgloss terminal output + brief.md
 ```
 
 1. **Collect** — reads git history: commits, authors, tags, branches, file types
-2. **Synthesize** — sends structured context to Claude, gets back a narrative JSON brief
-3. **Render** — displays the brief with Lipgloss terminal styling and saves `brief.md`
+2. **Synthesize** — sends structured context to Claude, gets back a narrative brief
+3. **Render** — displays with Lipgloss terminal styling, saves `brief.md`
 
 ## Flags
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--model` | `claude-haiku-4-5-20251001` | LLM model |
-| `--provider` | `anthropic` | LLM provider: `anthropic`, `openai` |
+| `--provider` | auto-detected | `anthropic`, `bedrock`, or `openai` |
 | `--save` | `true` | Save `brief.md` to repo root |
-| `--since N` | `0` (all time) | Limit to last N days |
+| `--share` | `false` | Copy shareable Twitter/X snippet to clipboard |
+| `--since N` | `0` (all time) | Limit to last N days of history |
 | `--json` | `false` | Output raw JSON |
 | `--no-color` | `false` | Plain text output |
+| `--demo` | `false` | Show sample brief (no key/repo needed) |
 
 ## Contributing
 
-PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

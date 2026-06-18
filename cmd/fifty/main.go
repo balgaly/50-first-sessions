@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snir-balgaly/fifty/internal/collector"
-	"github.com/snir-balgaly/fifty/internal/renderer"
-	"github.com/snir-balgaly/fifty/internal/synthesizer"
+	"github.com/balgaly/50-first-sessions/internal/collector"
+	"github.com/balgaly/50-first-sessions/internal/renderer"
+	"github.com/balgaly/50-first-sessions/internal/synthesizer"
 	"github.com/spf13/cobra"
+	"golang.design/x/clipboard"
 )
 
 var version = "dev"
@@ -32,6 +33,7 @@ func rootCmd() *cobra.Command {
 		flagSince       int
 		flagCollectOnly bool
 		flagDemo        bool
+		flagShare       bool
 	)
 
 	cmd := &cobra.Command{
@@ -115,6 +117,17 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 				}
 			}
 
+			// Step 5: copy share snippet to clipboard
+			if flagShare {
+				if err := clipboard.Init(); err == nil {
+					snippet := renderer.ShareSnippet(ctx, brief)
+					clipboard.Write(clipboard.FmtText, []byte(snippet))
+					fmt.Fprintf(os.Stderr, "  Copied to clipboard. Paste on Twitter/X with #50FirstSessions\n")
+				} else {
+					fmt.Fprintf(os.Stderr, "  Warning: clipboard not available: %v\n", err)
+				}
+			}
+
 			return nil
 		},
 	}
@@ -127,6 +140,7 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 	cmd.Flags().IntVar(&flagSince, "since", 0, "Limit history to N most recent days (0 = all time)")
 	cmd.Flags().BoolVar(&flagCollectOnly, "collect-only", false, "Output collected repo context JSON and exit")
 	cmd.Flags().BoolVar(&flagDemo, "demo", false, "Show a sample brief (no API key or repo required)")
+	cmd.Flags().BoolVar(&flagShare, "share", false, "Copy shareable Twitter/X snippet to clipboard")
 
 	return cmd
 }

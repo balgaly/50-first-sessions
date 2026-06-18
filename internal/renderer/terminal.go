@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/snir-balgaly/fifty/internal/collector"
-	"github.com/snir-balgaly/fifty/internal/synthesizer"
+	"github.com/balgaly/50-first-sessions/internal/collector"
+	"github.com/balgaly/50-first-sessions/internal/synthesizer"
 )
 
 func Render(ctx *collector.RepoContext, brief *synthesizer.Brief) string {

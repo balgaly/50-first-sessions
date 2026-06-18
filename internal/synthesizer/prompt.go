@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/snir-balgaly/fifty/internal/collector"
+	"github.com/balgaly/50-first-sessions/internal/collector"
 )
 
 func buildPrompt(ctx *collector.RepoContext) string {

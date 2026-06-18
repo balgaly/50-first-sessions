@@ -3,8 +3,8 @@ package main
 import (
 	"time"
 
-	"github.com/snir-balgaly/fifty/internal/collector"
-	"github.com/snir-balgaly/fifty/internal/synthesizer"
+	"github.com/balgaly/50-first-sessions/internal/collector"
+	"github.com/balgaly/50-first-sessions/internal/synthesizer"
 )
 
 func demoContext() *collector.RepoContext {
