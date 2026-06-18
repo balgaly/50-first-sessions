@@ -48,6 +48,7 @@ brews:
     repository:
       owner: balgaly
       name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_ACCESS_TOKEN }}"
     homepage: "https://github.com/balgaly/50-first-sessions"
     description: "Your project's morning video — AI catch-up briefs for any git repo"
     license: MIT
