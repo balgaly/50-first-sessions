@@ -120,7 +120,7 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 	}
 
 	cmd.Flags().StringVar(&flagModel, "model", "", "LLM model override (default: claude-haiku-4-5-20251001)")
-	cmd.Flags().StringVar(&flagProvider, "provider", "anthropic", "LLM provider: anthropic|openai")
+	cmd.Flags().StringVar(&flagProvider, "provider", "", "LLM provider: anthropic|bedrock|openai (auto-detected)")
 	cmd.Flags().BoolVar(&flagSave, "save", true, "Save brief.md to repo root")
 	cmd.Flags().BoolVar(&flagNoColor, "no-color", false, "Plain text output")
 	cmd.Flags().BoolVar(&flagJSON, "json", false, "Output raw JSON (Brief struct)")
