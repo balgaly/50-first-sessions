@@ -4,6 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-indigo.svg)](LICENSE)
 [![GitHub release](https://img.shields.io/github/v/release/balgaly/50-first-sessions)](https://github.com/balgaly/50-first-sessions/releases)
 
+![fifty demo](demo/fifty-demo.gif)
+
 > Like the morning video in *50 First Dates* — for your git repos.
 
 You open a project you haven't touched in three weeks. You stare at the code. Nothing. You've forgotten everything.

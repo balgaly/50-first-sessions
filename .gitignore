@@ -6,6 +6,7 @@ dist/
 # Briefs (generated, not committed)
 brief.md
 *.gif
+!demo/*.gif
 
 # Config
 .env
