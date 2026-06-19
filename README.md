@@ -104,9 +104,6 @@ export ANTHROPIC_API_KEY=sk-ant-...
 # Uses your AWS profile — no extra config needed
 fifty --provider bedrock
 
-# OpenAI
-export OPENAI_API_KEY=sk-...
-fifty --provider openai --model gpt-4o-mini
 ```
 
 Get an Anthropic key at [console.anthropic.com](https://console.anthropic.com). Each brief costs ~$0.006 with claude-haiku.
@@ -128,7 +125,7 @@ git repo  →  collector (commits, tags, branches)
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--model` | `claude-haiku-4-5-20251001` | LLM model |
-| `--provider` | auto-detected | `anthropic`, `bedrock`, or `openai` |
+| `--provider` | auto-detected | `anthropic` or `bedrock` |
 | `--save` | `true` | Save `brief.md` to repo root |
 | `--share` | `false` | Copy shareable Twitter/X snippet to clipboard |
 | `--since N` | `0` (all time) | Limit to last N days of history |

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/anthropics/anthropic-sdk-go"
@@ -14,8 +15,10 @@ import (
 	"github.com/balgaly/50-first-sessions/internal/collector"
 )
 
+const apiTimeout = 30 * time.Second
+
 type Config struct {
-	Provider   string // anthropic | bedrock | openai
+	Provider   string // anthropic | bedrock
 	Model      string
 	APIKey     string
 	AWSProfile string
@@ -41,23 +44,27 @@ func DefaultConfig() Config {
 	}
 }
 
-func Synthesize(ctx *collector.RepoContext, cfg Config) (*Brief, error) {
-	prompt := buildPrompt(ctx)
+func Synthesize(ctx context.Context, repoCtx *collector.RepoContext, cfg Config) (*Brief, error) {
+	prompt := buildPrompt(repoCtx)
+
+	// apply a hard timeout on top of any cancellation from caller
+	tctx, cancel := context.WithTimeout(ctx, apiTimeout)
+	defer cancel()
 
 	switch cfg.Provider {
 	case "bedrock":
-		return synthesizeWithBedrock(prompt, cfg)
+		return synthesizeWithBedrock(tctx, prompt, cfg)
 	case "anthropic", "":
 		if cfg.APIKey == "" {
-			return nil, &NoAPIKeyError{Provider: "anthropic"}
+			return nil, ErrNoAPIKey
 		}
-		return synthesizeWithAnthropic(prompt, cfg)
+		return synthesizeWithAnthropic(tctx, prompt, cfg)
 	default:
 		return nil, fmt.Errorf("unsupported provider %q — supported: anthropic, bedrock", cfg.Provider)
 	}
 }
 
-func synthesizeWithBedrock(prompt string, cfg Config) (*Brief, error) {
+func synthesizeWithBedrock(ctx context.Context, prompt string, cfg Config) (*Brief, error) {
 	loadOpts := []func(*awsconfig.LoadOptions) error{}
 	if cfg.AWSProfile != "" {
 		loadOpts = append(loadOpts, awsconfig.WithSharedConfigProfile(cfg.AWSProfile))
@@ -66,20 +73,18 @@ func synthesizeWithBedrock(prompt string, cfg Config) (*Brief, error) {
 		loadOpts = append(loadOpts, awsconfig.WithRegion(cfg.AWSRegion))
 	}
 
-	bedrockOpt := bedrock.WithLoadDefaultConfig(context.Background(), loadOpts...)
-
+	bedrockOpt := bedrock.WithLoadDefaultConfig(ctx, loadOpts...)
 	client := anthropic.NewClient(bedrockOpt)
-
-	return callMessages(client, prompt, cfg.Model)
+	return callMessages(ctx, client, prompt, cfg.Model)
 }
 
-func synthesizeWithAnthropic(prompt string, cfg Config) (*Brief, error) {
+func synthesizeWithAnthropic(ctx context.Context, prompt string, cfg Config) (*Brief, error) {
 	client := anthropic.NewClient(option.WithAPIKey(cfg.APIKey))
-	return callMessages(client, prompt, cfg.Model)
+	return callMessages(ctx, client, prompt, cfg.Model)
 }
 
-func callMessages(client anthropic.Client, prompt, model string) (*Brief, error) {
-	msg, err := client.Messages.New(context.Background(), anthropic.MessageNewParams{
+func callMessages(ctx context.Context, client anthropic.Client, prompt, model string) (*Brief, error) {
+	msg, err := client.Messages.New(ctx, anthropic.MessageNewParams{
 		Model:     anthropic.Model(model),
 		MaxTokens: 1500,
 		Messages: []anthropic.MessageParam{
@@ -99,27 +104,41 @@ func callMessages(client anthropic.Client, prompt, model string) (*Brief, error)
 		return nil, fmt.Errorf("empty text content from API")
 	}
 
-	// strip markdown fences if model wrapped the JSON
-	raw = strings.TrimSpace(raw)
-	if strings.HasPrefix(raw, "```") {
-		lines := strings.Split(raw, "\n")
-		if len(lines) > 2 {
-			raw = strings.Join(lines[1:len(lines)-1], "\n")
-		}
-	}
+	raw = stripFences(raw)
 
 	var brief Brief
 	if err := json.Unmarshal([]byte(raw), &brief); err != nil {
-		return nil, fmt.Errorf("failed to parse response as JSON: %w\nRaw: %s", err, raw)
+		// truncate raw to avoid dumping pages of LLM output in error messages
+		preview := raw
+		if len(preview) > 200 {
+			preview = preview[:200] + "…"
+		}
+		return nil, fmt.Errorf("failed to parse response as JSON: %w\nGot: %s", err, preview)
 	}
 
 	return &brief, nil
 }
 
+// stripFences removes markdown code fences (```json, ```, etc.) from LLM output.
+// Models often wrap JSON in fences despite being told not to.
+func stripFences(s string) string {
+	s = strings.TrimSpace(s)
+	if !strings.HasPrefix(s, "```") {
+		return s
+	}
+	lines := strings.Split(s, "\n")
+	// skip the opening fence line (```json, ```, etc.)
+	start := 1
+	end := len(lines)
+	// trim closing fence if present
+	if end > 1 && strings.TrimSpace(lines[end-1]) == "```" {
+		end--
+	}
+	return strings.TrimSpace(strings.Join(lines[start:end], "\n"))
+}
+
 // bedrockModel maps a friendly model name to the Bedrock inference profile ID.
-// Claude Code's own env vars tell us the exact IDs in use.
 func bedrockModel(model string) string {
-	// Use Claude Code's resolved model IDs if available
 	envMap := map[string]string{
 		"claude-haiku-4-5-20251001": "ANTHROPIC_DEFAULT_HAIKU_MODEL",
 		"claude-sonnet-4-6":         "ANTHROPIC_DEFAULT_SONNET_MODEL",
@@ -132,7 +151,6 @@ func bedrockModel(model string) string {
 			}
 		}
 	}
-	// fallback: cross-region inference profile prefix
 	if strings.HasPrefix(model, "us.") || strings.HasPrefix(model, "eu.") || strings.HasPrefix(model, "ap.") {
 		return model
 	}
@@ -147,6 +165,9 @@ func firstNonEmpty(vals ...string) string {
 	}
 	return ""
 }
+
+// ErrNoAPIKey is returned when no API key is configured for the selected provider.
+var ErrNoAPIKey = &NoAPIKeyError{Provider: "anthropic"}
 
 type NoAPIKeyError struct {
 	Provider string

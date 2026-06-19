@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
 
 	"github.com/balgaly/50-first-sessions/internal/collector"
 	"github.com/balgaly/50-first-sessions/internal/renderer"
@@ -16,14 +20,23 @@ import (
 var version = "dev"
 
 func main() {
-	cmd := rootCmd()
+	// cancel the root context on Ctrl+C or SIGTERM so in-flight API calls stop cleanly
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	cmd := rootCmd(ctx)
 	if err := cmd.Execute(); err != nil {
+		if errors.Is(err, synthesizer.ErrNoAPIKey) {
+			cfg := synthesizer.DefaultConfig()
+			printOnboarding(cfg.Provider)
+			os.Exit(1)
+		}
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func rootCmd() *cobra.Command {
+func rootCmd(appCtx context.Context) *cobra.Command {
 	var (
 		flagModel       string
 		flagProvider    string
@@ -59,7 +72,7 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 
 			// Step 1: collect
 			fmt.Fprintf(os.Stderr, "  Collecting repository history...\n")
-			ctx, err := collector.Collect(repoPath, flagSince)
+			repoCtx, err := collector.Collect(repoPath, flagSince)
 			if err != nil {
 				return fmt.Errorf("collection failed: %w", err)
 			}
@@ -67,7 +80,7 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 			if flagCollectOnly {
 				enc := json.NewEncoder(os.Stdout)
 				enc.SetIndent("", "  ")
-				return enc.Encode(ctx)
+				return enc.Encode(repoCtx)
 			}
 
 			// Step 2: synthesize
@@ -78,19 +91,10 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 			if flagProvider != "" {
 				cfg.Provider = flagProvider
 			}
-			// support OPENAI_API_KEY as fallback
-			if cfg.APIKey == "" && flagProvider == "openai" {
-				cfg.APIKey = os.Getenv("OPENAI_API_KEY")
-			}
 
 			fmt.Fprintf(os.Stderr, "  Generating brief with %s/%s...\n", cfg.Provider, cfg.Model)
-			brief, err := synthesizer.Synthesize(ctx, cfg)
+			brief, err := synthesizer.Synthesize(appCtx, repoCtx, cfg)
 			if err != nil {
-				var noKey *synthesizer.NoAPIKeyError
-				if errors.As(err, &noKey) {
-					printOnboarding(cfg.Provider)
-					os.Exit(1)
-				}
 				return fmt.Errorf("synthesis failed: %w", err)
 			}
 
@@ -102,14 +106,14 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 			}
 
 			if !flagNoColor {
-				fmt.Print(renderer.Render(ctx, brief))
+				fmt.Print(renderer.Render(repoCtx, brief))
 			} else {
-				printPlainText(ctx, brief)
+				printPlainText(repoCtx, brief)
 			}
 
 			// Step 4: save brief.md
 			if flagSave {
-				path, err := renderer.SaveMarkdown(repoPath, ctx, brief)
+				path, err := renderer.SaveMarkdown(repoPath, repoCtx, brief)
 				if err != nil {
 					fmt.Fprintf(os.Stderr, "  Warning: could not save brief.md: %v\n", err)
 				} else {
@@ -120,7 +124,7 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 			// Step 5: copy share snippet to clipboard
 			if flagShare {
 				if err := clipboard.Init(); err == nil {
-					snippet := renderer.ShareSnippet(ctx, brief)
+					snippet := renderer.ShareSnippet(repoCtx, brief)
 					clipboard.Write(clipboard.FmtText, []byte(snippet))
 					fmt.Fprintf(os.Stderr, "  Copied to clipboard. Paste on Twitter/X with #50FirstSessions\n")
 				} else {
@@ -133,7 +137,7 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 	}
 
 	cmd.Flags().StringVar(&flagModel, "model", "", "LLM model override (default: claude-haiku-4-5-20251001)")
-	cmd.Flags().StringVar(&flagProvider, "provider", "", "LLM provider: anthropic|bedrock|openai (auto-detected)")
+	cmd.Flags().StringVar(&flagProvider, "provider", "", "LLM provider: anthropic|bedrock (auto-detected)")
 	cmd.Flags().BoolVar(&flagSave, "save", true, "Save brief.md to repo root")
 	cmd.Flags().BoolVar(&flagNoColor, "no-color", false, "Plain text output")
 	cmd.Flags().BoolVar(&flagJSON, "json", false, "Output raw JSON (Brief struct)")
@@ -146,14 +150,21 @@ Like the morning video in 50 First Dates — for developers returning to a proje
 }
 
 func getRepoPath(args []string) (string, error) {
+	var raw string
 	if len(args) > 0 {
-		return args[0], nil
+		raw = args[0]
+	} else {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("cannot determine working directory: %w", err)
+		}
+		raw = wd
 	}
-	wd, err := os.Getwd()
+	abs, err := filepath.Abs(raw)
 	if err != nil {
-		return "", fmt.Errorf("cannot determine working directory: %w", err)
+		return "", fmt.Errorf("invalid path %q: %w", raw, err)
 	}
-	return wd, nil
+	return abs, nil
 }
 
 func printPlainText(ctx *collector.RepoContext, brief *synthesizer.Brief) {

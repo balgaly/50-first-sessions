@@ -14,6 +14,9 @@ import (
 )
 
 func Collect(repoPath string, sincedays int) (*RepoContext, error) {
+	if _, err := exec.LookPath("git"); err != nil {
+		return nil, fmt.Errorf("git is not installed or not in PATH")
+	}
 	if err := validateGitRepo(repoPath); err != nil {
 		return nil, err
 	}
@@ -52,12 +55,16 @@ func Collect(repoPath string, sincedays int) (*RepoContext, error) {
 
 func validateGitRepo(path string) error {
 	_, err := os.Stat(filepath.Join(path, ".git"))
-	if os.IsNotExist(err) {
-		// also check if we're inside a git worktree
-		out := gitOutput(path, "rev-parse", "--git-dir")
-		if out == "" {
-			return fmt.Errorf("not a git repository: %s", path)
-		}
+	if err == nil {
+		return nil // .git exists and is accessible
+	}
+	if !os.IsNotExist(err) {
+		return fmt.Errorf("cannot access repository: %w", err)
+	}
+	// also check if we're inside a git worktree
+	out := gitOutput(path, "rev-parse", "--git-dir")
+	if out == "" {
+		return fmt.Errorf("not a git repository: %s", path)
 	}
 	return nil
 }
@@ -113,8 +120,9 @@ func detectDescription(repoPath string) string {
 }
 
 func loadCommits(repoPath string, sincedays int) ([]Commit, error) {
-	// format: hash|shorthash|author|email|unix timestamp|subject
-	format := "%H|%h|%an|%ae|%ct|%s"
+	// NUL-separated fields: hash, shorthash, author, email, unix timestamp, subject
+	// NUL cannot appear in any of these fields, unlike "|" which can appear in author names.
+	format := "%H%x00%h%x00%an%x00%ae%x00%ct%x00%s"
 	args := []string{"log", "--format=" + format}
 	if sincedays > 0 {
 		args = append(args, fmt.Sprintf("--since=%d days ago", sincedays))
@@ -124,6 +132,10 @@ func loadCommits(repoPath string, sincedays int) ([]Commit, error) {
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
+		// surface git's stderr for actionable error messages (e.g. empty repo)
+		if exitErr, ok := err.(*exec.ExitError); ok && len(exitErr.Stderr) > 0 {
+			return nil, fmt.Errorf("%s", strings.TrimSpace(string(exitErr.Stderr)))
+		}
 		return nil, err
 	}
 
@@ -132,7 +144,7 @@ func loadCommits(repoPath string, sincedays int) ([]Commit, error) {
 		if line == "" {
 			continue
 		}
-		parts := strings.SplitN(line, "|", 6)
+		parts := strings.SplitN(line, "\x00", 6)
 		if len(parts) < 6 {
 			continue
 		}
