@@ -45,6 +45,7 @@ changelog:
 
 brews:
   - name: fifty
+    directory: Formula
     repository:
       owner: balgaly
       name: homebrew-tap
